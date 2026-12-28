@@ -1,0 +1,2140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kamalig Dispatch v42</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0e160f;
+    --panel: #162217;
+    --card: #1e2f20;
+    --gold: #e5be73;
+    --line: rgba(229, 190, 115, 0.35);
+    --text: #f3efe6;
+    --muted: #9eb09f;
+    --ok: #174627;
+    --ok-line: #48b868;
+    --busy: #4d1919;
+    --busy-line: #e05252;
+    --prep: #59330a;
+    --prep-line: #ff9d2e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    padding: 10px;
+  }
+  .app {
+    max-width: 1240px;
+    margin: 0 auto;
+    background: var(--panel);
+    border: 1.5px solid var(--line);
+    border-radius: 16px;
+    padding: 14px;
+  }
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+  }
+  .brand { font-size: 18px; font-weight: 800; color: var(--gold); letter-spacing: 0.4px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, input, select {
+    font: inherit;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--text);
+    padding: 7px 11px;
+    min-height: 36px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: rgba(229, 190, 115, 0.3);
+  }
+  button { cursor: pointer; font-weight: 700; user-select: none; -webkit-user-select: none; }
+  button.gold, button.active { background: var(--gold); color: #0e160f; border-color: var(--gold); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .badge {
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 11px;
+    color: var(--gold);
+    font-weight: 700;
+  }
+  .view { display: none; }
+  .view.active { display: block; }
+  .box {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 11px;
+    margin-bottom: 11px;
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .muted { font-size: 12px; color: var(--muted); }
+
+  /* Compact Therapist Chips (smaller, clean) */
+  .t-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 11px;
+    border-radius: 8px;
+    border: 1.5px solid var(--ok-line);
+    background: var(--ok);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    min-height: 32px;
+  }
+  .t-chip.busy { border-color: var(--busy-line); background: var(--busy); color: #ffd4d4; }
+  .t-chip.sel { outline: 2px solid var(--gold); }
+  .t-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 9px;
+    border-radius: 8px;
+    border: 1.5px solid var(--ok-line);
+    background: var(--ok);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+  }
+  .t-check.busy { border-color: var(--busy-line); background: var(--busy); color: #ffd4d4; }
+  .t-check input { width: 15px; height: 15px; min-height: 15px; margin: 0; padding: 0; accent-color: var(--gold); }
+
+  /* Compact Roster Cards */
+  .roster-item {
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 8px 10px;
+    background: #132014;
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+  .roster-item.busy { border-color: var(--busy-line); background: #2c1212; }
+  .roster-item.no-bed {
+    border: 2px solid var(--prep-line);
+    background: #59330a;
+    color: #fff3de;
+    animation: orangeBlink 0.9s infinite alternate;
+  }
+  .roster-item.res-lock {
+    border: 2px solid #ff9d2e;
+    background: #3a1f06;
+    color: #ffe8c2;
+    opacity: 0.9;
+  }
+  .roster-item button { padding: 5px 9px; min-height: 30px; font-size: 12px; }
+
+  /* Compact Small Bed Boxes */
+  .rooms {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 6px;
+    margin-top: 7px;
+  }
+  .room {
+    text-align: left;
+    background: #132014;
+    border: 1.5px solid var(--ok-line);
+    border-radius: 8px;
+    padding: 6px 8px;
+    min-height: 50px;
+    font-size: 12px;
+  }
+  .room strong { display: block; font-size: 12px; line-height: 1.15; }
+  .room .muted { font-size: 10px; line-height: 1.15; margin-top: 2px; }
+  .room.busy { border-color: var(--busy-line); background: var(--busy); opacity: 0.72; cursor: not-allowed; }
+  .room.sel { outline: 2px solid var(--gold); }
+
+  /* Landscape TV Board */
+  .tv-board {
+    border: 2px solid var(--gold);
+    border-radius: 14px;
+    padding: 14px;
+    background: #0b120c;
+    min-height: 460px;
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+    transition: transform 0.35s ease, box-shadow 0.35s ease;
+  }
+  .tv-board.zoomed {
+    transform: scale(1.03);
+    box-shadow: 0 0 28px rgba(229, 190, 115, 0.45);
+  }
+  .tv-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1.5px solid var(--line);
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+    flex: 0 0 auto;
+  }
+  .tv-head {
+    display: grid;
+    grid-template-columns: 1.05fr 2.45fr 0.9fr 0.95fr;
+    gap: 10px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--gold);
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--line);
+    flex: 0 0 auto;
+  }
+  .tv-rows {
+    flex: 1 1 auto;
+    overflow: visible;
+    margin-top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .tv-row {
+    display: grid;
+    grid-template-columns: 1.05fr 2.45fr 0.9fr 0.95fr;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 2px solid var(--ok-line);
+    background: var(--ok);
+    font-size: 15px;
+  }
+  .tv-row.busy { border-color: var(--busy-line); background: var(--busy); }
+  .tv-row.prep {
+    border: 2.5px solid var(--prep-line);
+    background: var(--ok);
+    color: var(--text);
+    animation: orangeBlink 0.9s infinite alternate;
+  }
+  .tv-row.busy {
+    border-color: var(--busy-line);
+    background: #7c1d1d;
+    color: #ffe5e5;
+  }
+  .tv-row.no-bed {
+    border: 2.5px solid var(--prep-line);
+    background: #7a4208;
+    color: #fff3de;
+    animation: orangeBlink 0.9s infinite alternate;
+  }
+  .tv-row.remote {
+    border: 2px solid #5ab2ff;
+    background: #143659;
+    color: #e6f3ff;
+  }
+  .tv-row.held {
+    border: 2.5px solid var(--prep-line);
+    background: var(--busy);
+    color: #fff3de;
+    animation: orangeBlink 0.9s infinite alternate;
+  }
+  .roster-item.remote {
+    border: 1.5px solid #5ab2ff;
+    background: #102840;
+    color: #e6f3ff;
+  }
+  @keyframes orangeBlink {
+    0% { border-color: var(--ok-line); box-shadow: 0 0 0 rgba(255, 157, 46, 0); }
+    100% { border-color: #ff9d2e; box-shadow: 0 0 18px rgba(255, 157, 46, 0.9); }
+  }
+  .msg-prep-blink {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: #8f4d08;
+    border: 1.5px solid var(--prep-line);
+    color: #fff3de;
+    font-weight: 800;
+    animation: msgBlink 0.75s infinite alternate;
+  }
+  .msg-steady {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.12);
+    font-weight: 800;
+  }
+  @keyframes msgBlink {
+    0% { opacity: 0.35; transform: scale(0.98); }
+    100% { opacity: 1; transform: scale(1.03); }
+  }
+  .tv-time { font-weight: 900; font-variant-numeric: tabular-nums; text-align: right; }
+  .tv-sales-blink {
+    animation: salesBlink 0.85s infinite alternate;
+  }
+  @keyframes salesBlink {
+    0% { border-color: var(--gold); box-shadow: 0 0 0 rgba(229, 190, 115, 0); opacity: 0.78; }
+    100% { border-color: #ff9d2e; box-shadow: 0 0 20px rgba(255, 157, 46, 0.9); opacity: 1; }
+  }
+  .tv-reminder-strip {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    border-radius: 9px;
+    border: 1.5px solid #ff9d2e;
+    background: #3a2206;
+    color: #fff3de;
+    font-size: 12px;
+    font-weight: 800;
+    animation: reminderBlink 0.9s infinite alternate;
+  }
+  .tv-reminder-strip.show { display: flex; }
+  .tv-reminder-items { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .tv-reminder-pill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #ff9d2e;
+    color: #0e160f;
+    font-size: 11px;
+    font-weight: 900;
+  }
+  @keyframes reminderBlink {
+    0% { box-shadow: 0 0 0 rgba(255, 157, 46, 0); opacity: 0.78; }
+    100% { box-shadow: 0 0 14px rgba(255, 157, 46, 0.85); opacity: 1; }
+  }
+  .rem-card {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 9px 11px;
+    background: #132014;
+    margin-bottom: 7px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Zoom Spotlight Overlay on TV */
+  .spotlight {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 13, 9, 0.55);
+    backdrop-filter: blur(2px);
+    z-index: 9998;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .spotlight-hide-btn {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 10000;
+    background: #162217;
+    color: var(--gold);
+    border: 2px solid var(--gold);
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 12px;
+    font-weight: 900;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+  }
+  .spotlight.show { display: flex; }
+  .spotlight-card {
+    max-width: 960px;
+    width: 100%;
+    max-height: 92vh;
+    overflow-y: auto;
+    background: #142216;
+    border: 3px solid var(--gold);
+    border-radius: 18px;
+    padding: 20px;
+    text-align: center;
+    transform: scale(1);
+  }
+  .spotlight-card.voice-zoom-5s {
+    animation: voiceZoomOut5s 5s ease-in-out forwards;
+  }
+  @keyframes voiceZoomOut5s {
+    0% { transform: scale(0.92); opacity: 1; }
+    75% { transform: scale(1.08); opacity: 1; }
+    100% { transform: scale(1.14); opacity: 0; }
+  }
+  .spotlight-card .tv-row {
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+  @keyframes zoomInCard { to { transform: scale(1.04); } }
+  .spot-line {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin: 8px 0;
+    background: #0d160e;
+    font-size: 20px;
+    font-weight: 800;
+  }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    background: var(--gold);
+    color: #0e160f;
+    font-weight: 800;
+    padding: 10px 16px;
+    border-radius: 999px;
+    z-index: 9999;
+    display: none;
+  }
+  .toast.show { display: block; }
+  @media (max-width: 720px) {
+    .grid-3 { grid-template-columns: 1fr; }
+    .tv-board { aspect-ratio: auto; max-height: none; }
+    .tv-head, .tv-row { grid-template-columns: 1fr 1.2fr 1.4fr 0.9fr; font-size: 12px; gap: 6px; }
+  }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 9, 6, 0.78);
+    z-index: 10002;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .modal-backdrop.show { display: flex; }
+  .modal-box {
+    width: 100%;
+    max-width: 780px;
+    max-height: 88vh;
+    overflow-y: auto;
+    background: var(--panel);
+    border: 2px solid var(--gold);
+    border-radius: 14px;
+    padding: 14px;
+  }
+  .menu-row {
+    display: grid;
+    grid-template-columns: 95px 1.6fr 1fr 90px 75px auto;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 6px;
+    background: var(--card);
+    padding: 7px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 720px) {
+    .menu-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="row">
+      <span class="brand">KAMALIG DISPATCH</span>
+      <span class="badge">v42</span>
+    </div>
+    <div class="row">
+      <button type="button" id="tab-front" class="active">Front Desk</button>
+      <button type="button" id="tab-tv">Staff TV</button>
+      <button type="button" id="tab-reminder">Reminder</button>
+      <button type="button" id="tab-sales">Sales &amp; 30%</button>
+      <button type="button" id="btn-reset">Reset</button>
+    </div>
+  </div>
+
+  <!-- FRONT DESK -->
+  <section id="view-front" class="view active">
+    <!-- 1. Service Mode & TV Controls (Pinned at top) -->
+    <div class="box">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+        <strong>Service Mode &amp; TV Controls</strong>
+        <div class="row">
+          <button type="button" id="fd-show-tv-totals" class="gold">Show Total Sales &amp; 30% on TV</button>
+          <button type="button" id="fd-close-tv-totals">Close TV Totals</button>
+          <button type="button" id="fd-totals" class="gold">Hide Totals on TV</button>
+          <button type="button" id="fd-voice" class="active">Voice: ON</button>
+        </div>
+      </div>
+      <div class="grid-3">
+        <button type="button" id="svc-spa" class="gold">In-Spa</button>
+        <button type="button" id="svc-home">Home Service</button>
+        <button type="button" id="svc-hotel">Hotel Service</button>
+      </div>
+    </div>
+
+    <!-- 2. Therapists (Compact names & controls) -->
+    <div class="box">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+        <strong>Therapists (Select — Red = Handling)</strong>
+        <div class="row">
+          <input id="inp-t-name" placeholder="Name" style="width:120px;" />
+          <select id="inp-t-gender"><option value="F">F</option><option value="M">M</option></select>
+          <button type="button" id="btn-open-menu-editor">Edit Menu</button>
+          <button type="button" class="gold" id="btn-add-t">+ Add</button>
+        </div>
+      </div>
+      <div id="roster-list"></div>
+    </div>
+
+    <!-- 3. Client Massage & Assignment -->
+    <div class="box">
+      <div id="group-menus-wrap" style="display:none;margin-bottom:10px;">
+        <div class="muted" style="margin-bottom:4px;"><strong>Massage kada checked therapist (isa-isa):</strong></div>
+        <div id="group-menus-list" class="grid-2"></div>
+      </div>
+      <div class="grid-2">
+        <div id="main-menu-wrap">
+          <div class="muted">Massage / Package (Default / Solo)</div>
+          <select id="sel-menu" style="width:100%;margin-top:4px;"></select>
+        </div>
+
+        <div>
+          <div class="muted">Preparation Time (1–10 mins)</div>
+          <select id="sel-prep" style="width:100%;margin-top:4px;">
+            <option value="1">1 min prep</option>
+            <option value="2">2 mins prep</option>
+            <option value="3" selected>3 mins prep</option>
+            <option value="4">4 mins prep</option>
+            <option value="5">5 mins prep</option>
+            <option value="6">6 mins prep</option>
+            <option value="7">7 mins prep</option>
+            <option value="8">8 mins prep</option>
+            <option value="9">9 mins prep</option>
+            <option value="10">10 mins prep</option>
+          </select>
+        </div>
+        <div id="loc-fields-wrap" style="display:none;">
+          <div class="muted">Hotel / Home Name</div>
+          <input id="inp-hotel" placeholder="e.g. Ave Plaza Hotel" style="width:100%;margin-top:4px;" />
+        </div>
+        <div id="roomno-fields-wrap" style="display:none;">
+          <div class="muted">Room Number / Address</div>
+          <input id="inp-room-no" placeholder="e.g. Rm 402 or Brgy. Pacol" style="width:100%;margin-top:4px;" />
+        </div>
+        <div id="when-fields-wrap" style="display:none;">
+          <div class="muted">Schedule Time (NOW or Exact Time)</div>
+          <div class="row" style="margin-top:4px;">
+            <button type="button" id="btn-when-now" class="gold" style="padding:6px 10px;min-height:34px;">NOW</button>
+            <input id="inp-time" type="time" style="flex:1;min-height:34px;" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Compact Bed Boxes -->
+    <div class="box" id="beds-box">
+      <strong id="beds-header">Beds / Rooms (Compact — Occupied locked)</strong>
+      <div class="rooms" id="rooms-list"></div>
+    </div>
+
+    <!-- 5. Dispatch Button below Beds -->
+    <div class="row" style="margin-top:6px;">
+      <button type="button" class="gold" id="btn-dispatch" style="width:100%;padding:13px;">
+        Dispatch
+      </button>
+    </div>
+
+  </section>
+
+  <!-- REMINDER MANAGER -->
+  <section id="view-reminder" class="view">
+    <div class="box">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+        <strong>Add Reservation Reminder (Flash sa TV)</strong>
+        <div class="row">
+          <button type="button" id="btn-flash-reminders" style="padding:4px 10px;min-height:30px;font-size:12px;">Flash TV Now</button>
+          <button type="button" class="gold" id="btn-rem-flash-tv" style="padding:4px 10px;min-height:30px;font-size:12px;">Flash All on TV</button>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <div class="muted">Mode</div>
+          <select id="rem-mode" style="width:100%;margin-top:4px;">
+            <option value="In-Spa">In-Spa</option>
+            <option value="Home Service">Home Service</option>
+            <option value="Hotel Service">Hotel Service</option>
+          </select>
+        </div>
+        <div>
+          <div class="muted">Therapist (Optional / RQST)</div>
+          <select id="rem-therapist" style="width:100%;margin-top:4px;"></select>
+        </div>
+        <div>
+          <div class="muted">Massage (None kung wala pa)</div>
+          <select id="rem-menu" style="width:100%;margin-top:4px;"></select>
+        </div>
+        <div>
+          <div class="muted">Time</div>
+          <input id="rem-time" type="time" style="width:100%;margin-top:4px;" />
+        </div>
+        <div id="rem-bed-wrap">
+          <div class="muted">Reserved Bed / Room (In-Spa)</div>
+          <select id="rem-bed" style="width:100%;margin-top:4px;"></select>
+        </div>
+        <div id="rem-loc-wrap" style="display:none;">
+          <div class="muted">Hotel / Home Name</div>
+          <input id="rem-hotel" placeholder="e.g. Ave Plaza Hotel" style="width:100%;margin-top:4px;" />
+        </div>
+        <div id="rem-room-wrap" style="display:none;">
+          <div class="muted">Room / Address</div>
+          <input id="rem-room" placeholder="e.g. Rm 402" style="width:100%;margin-top:4px;" />
+        </div>
+      </div>
+      <div class="row" style="justify-content:space-between;margin-top:8px;">
+        <label class="row" style="gap:6px;cursor:pointer;">
+          <input type="checkbox" id="rem-rqst" style="width:16px;height:16px;min-height:16px;margin:0;accent-color:var(--gold);" />
+          <span style="font-size:13px;font-weight:700;">RQST Therapist</span>
+        </label>
+        <button type="button" class="gold" id="btn-add-reminder">+ Add Reminder &amp; Flash TV</button>
+      </div>
+    </div>
+    <div class="box">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+        <strong>Active Reservations &amp; Reminders</strong>
+      </div>
+      <div id="rem-full-list"></div>
+      <div id="rem-compact-list" style="display:none;"></div>
+    </div>
+    <div class="box" style="border-color:#ff9d2e;background:#2a1b07;">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div>
+          <strong>General Staff Reminder (Time / Session / Voice)</strong>
+          <div style="font-size:13px;color:#ffd89b;">Hindi reservation/home/hotel — para sa oras ng therapist, wrap-up, o paalala.</div>
+        </div>
+        <button type="button" class="gold" id="btn-flash-voice-reminder">Flash 5s on TV</button>
+      </div>
+      <div class="row" style="gap:8px;">
+        <select id="gen-rem-therapist" style="min-width:140px;">
+          <option value="All Staff">All Staff</option>
+        </select>
+        <input id="gen-rem-text" placeholder="e.g. Check your client time, don't cut short" style="flex:1;min-width:200px;" />
+        <button type="button" class="gold" id="btn-add-gen-reminder">+ Add Reminder</button>
+      </div>
+      <div id="gen-rem-list" style="margin-top:8px;"></div>
+    </div>
+  </section>
+
+  <!-- SALES & 30% COMMISSION TV VIEW -->
+  <section id="view-sales" class="view">
+    <div class="tv-board tv-sales-blink" id="sales-tv-board">
+      <div class="tv-topbar">
+        <div>
+          <strong style="color:var(--gold);font-size:18px;">SALES &amp; 30% COMMISSION TV</strong>
+          <span class="muted" id="sales-tv-status" style="margin-left:10px;">STATUS: <strong style="color:#ff9d2e;">SHOW</strong></span>
+          <span class="badge" id="sales-datetime" style="margin-left:8px;">—</span>
+        </div>
+        <div class="row">
+          <button type="button" id="btn-sales-toggle-show" class="gold" style="padding:4px 10px;min-height:28px;font-size:12px;">Hide on TV</button>
+          <button type="button" id="btn-sales-flash-tv" class="gold" style="padding:4px 10px;min-height:28px;font-size:12px;">Flash on Staff TV</button>
+        </div>
+      </div>
+      <div class="tv-head">
+        <div>NAME.</div>
+        <div>MASSAGES.</div>
+        <div>TOTAL SALES</div>
+        <div style="text-align:right;">30% COMMISSION</div>
+      </div>
+      <div class="tv-rows" id="sales-tv-rows"></div>
+    </div>
+  </section>
+
+  <!-- STAFF TV (LANDSCAPE 16:9) -->
+  <section id="view-tv" class="view">
+    <div class="tv-board" id="tv-board">
+      <div class="tv-topbar">
+        <div>
+          <strong style="color:var(--gold);font-size:18px;">KAMALIG STAFF ROOM TV</strong>
+          <span class="muted" style="margin-left:10px;">NEXT LINE UP: <strong id="tv-next" style="color:#ff9d2e;">—</strong></span>
+          <span class="badge" id="tv-datetime" style="margin-left:8px;">—</span>
+        </div>
+        <div class="row">
+          <div class="row" id="tv-summary-pills" style="display:none;">
+            <span class="badge" id="tv-sales">Sales: ₱0</span>
+            <span class="badge" id="tv-comm">30%: ₱0</span>
+          </div>
+          <button type="button" id="btn-flash-totals" class="gold" style="display:none;padding:4px 10px;min-height:28px;font-size:12px;">Flash Sales &amp; 30%</button>
+        </div>
+      </div>
+
+      <div class="tv-reminder-strip" id="tv-reminder-strip">
+        <div class="tv-reminder-items" id="tv-reminder-items"></div>
+        <span class="muted" style="color:#ffd89b;white-space:nowrap;">REMINDER</span>
+      </div>
+      <div class="tv-head">
+        <div>NAME.</div>
+        <div>MASSAGES.</div>
+        <div>BED/OR HOME OR HOTEL SERVICE</div>
+        <div style="text-align:right;">TIME</div>
+      </div>
+      <div class="tv-rows" id="tv-rows"></div>
+    </div>
+  </section>
+</div>
+
+<!-- Zoom Spotlight Modal -->
+<div class="spotlight" id="spotlight">
+  <button type="button" class="spotlight-hide-btn" id="btn-spot-hide">Hide TV Overlay</button>
+  <div class="spotlight-card">
+    <div class="badge" id="spot-tag" style="margin-bottom:10px;">TV SPOTLIGHT</div>
+    <h2 id="spot-title" style="color:var(--gold);margin:0 0 12px;font-size:28px;">—</h2>
+    <div id="spot-lines"></div>
+    <div class="muted" id="spot-status" style="margin-top:12px;display:none;"></div>
+  </div>
+</div>
+
+<!-- Editable Menu & Massage Manager Modal -->
+<div class="modal-backdrop" id="menu-editor-modal">
+  <div class="modal-box">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+      <div>
+        <strong style="color:var(--gold);font-size:16px;">Kamalig Wellness Spa — Edit Menu &amp; Kind of Massage</strong>
+        <div class="muted">Sauna at Jacuzzi ay tinanggal na. Pwede mag-edit, mag-add, o mag-delete ng menu/package.</div>
+      </div>
+      <div class="row">
+        <button type="button" id="btn-restore-kamalig-menu">Restore Kamalig Menu</button>
+        <button type="button" class="gold" id="btn-close-menu-editor">Done</button>
+      </div>
+    </div>
+    <div class="box" style="margin-bottom:10px;">
+      <strong style="font-size:13px;">+ Add New Menu / Package / Kind of Massage</strong>
+      <div class="menu-row" style="margin-top:6px;">
+        <input id="new-m-code" placeholder="Code (e.g. PKG-G)" />
+        <input id="new-m-name" placeholder="Kind of Massage / Package" />
+        <input id="new-m-cat" placeholder="Category (e.g. Package)" />
+        <input id="new-m-price" type="number" placeholder="₱ Price" />
+        <input id="new-m-mins" type="number" placeholder="Mins" />
+        <button type="button" class="gold" id="btn-add-menu-item">+ Add</button>
+      </div>
+    </div>
+    <div id="menu-editor-list"></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:14px 0;" />
+    <div class="box" style="margin-bottom:10px;">
+      <strong style="color:var(--gold);font-size:14px;">Add-Ons Editor (e.g. Ventosa = VN, Hot Stone = HS)</strong>
+      <div class="muted">I-edit ang code (hal. VN imbes na VT), pangalan, presyo, o mins ng add-ons.</div>
+      <div class="menu-row" style="margin-top:6px;grid-template-columns:105px 85px 1.4fr 85px 70px auto;">
+        <input id="new-a-code" placeholder="Code (ADD-VT)" />
+        <input id="new-a-tag" placeholder="TV Tag (V)" />
+        <input id="new-a-name" placeholder="Add-On Name" />
+        <input id="new-a-price" type="number" placeholder="₱ Price" />
+        <input id="new-a-mins" type="number" placeholder="Mins" />
+        <button type="button" class="gold" id="btn-add-addon-item">+ Add</button>
+      </div>
+    </div>
+    <div id="addon-editor-list"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const KEY = 'kamalig_v42_state';
+  const ROOMS = ['Solo 1', 'Solo 2', 'Solo 3', 'Solo 4', 'Solo 5', 'Solo 6', 'Solo 7', 'Couple Bed A', 'Couple Bed B'];
+  const DEFAULT_ADDONS = [
+    { code: 'ADD-HS', tag: 'HS', name: 'Hot Stone Add-On', price: 150, mins: 15 },
+    { code: 'ADD-VT', tag: 'V', name: 'Ventosa Add-On', price: 150, mins: 15 },
+    { code: 'ADD-RT', tag: 'RT', name: 'Ratawayan Add-On', price: 200, mins: 15 },
+    { code: 'ADD-HB', tag: 'TH', name: 'Thai Herbal / Herbal Ball Add-On', price: 200, mins: 15 },
+    { code: 'BS', tag: 'BS', name: 'Body Scrub Add-On', price: 550, mins: 30 }
+  ];
+  const DEFAULT_MENU = [
+    { code: 'KSM-60', name: 'Kamalig Signature (60m)', cat: '60 Minutes', price: 399, mins: 60 },
+    { code: 'TRK-60', name: 'Trangkilo Massage (60m)', cat: '60 Minutes', price: 450, mins: 60 },
+    { code: 'THL-60', name: 'Traditional Hilot (60m)', cat: '60 Minutes', price: 490, mins: 60 },
+    { code: 'ARM-60', name: 'Aromatherapy (60m)', cat: '60 Minutes', price: 490, mins: 60 },
+    { code: 'PFM-60', name: 'Premium Foot Massage (60m)', cat: '60 Minutes', price: 450, mins: 60 },
+    { code: 'SWD-60', name: 'Swedish Massage (60m)', cat: '60 Minutes', price: 350, mins: 60 },
+    { code: 'PREG', name: 'Specialty: Pregnancy Massage (60m)', cat: '60 Minutes', price: 700, mins: 60 },
+    { code: 'FERT', name: 'Specialty: Fertility Massage (60m)', cat: '60 Minutes', price: 650, mins: 60 },
+    { code: 'ABD', name: 'Specialty: Abdominal Massage (60m)', cat: '60 Minutes', price: 600, mins: 60 },
+    { code: 'SCRB', name: 'Body Scrub (60m)', cat: '60 Minutes', price: 550, mins: 60 },
+    { code: 'GEL', name: 'Gel Nails (60m)', cat: '60 Minutes', price: 450, mins: 60 },
+    { code: 'RTW-90', name: 'Ratawayan Massage (90m)', cat: '90 Minutes', price: 720, mins: 90 },
+    { code: 'THB-90', name: 'Thai Herbal Massage (90m)', cat: '90 Minutes', price: 700, mins: 90 },
+    { code: 'VHS-90', name: 'Volcanic Hot Stone (90m)', cat: '90 Minutes', price: 690, mins: 90 },
+    { code: 'HV-90', name: 'Hilot w/ Ventosa (90m)', cat: '90 Minutes', price: 600, mins: 90 },
+    { code: 'AHO-90', name: 'Aroma Hot Oil (90m)', cat: '90 Minutes', price: 600, mins: 90 },
+    { code: 'KSM-90', name: 'Kamalig Signature (90m)', cat: '90 Minutes', price: 600, mins: 90 },
+    { code: 'PKG-A', name: 'Pkg A: Trangkilo + Body Scrub + 15m Foot', cat: 'Packages', price: 900, mins: 90 },
+    { code: 'PKG-B', name: 'Pkg B: Aroma Hot Oil + Body Scrub + 15m Foot', cat: 'Packages', price: 950, mins: 90 },
+    { code: 'PKG-C', name: 'Pkg C: Volcanic Hot Stone + Body Scrub + 15m Foot', cat: 'Packages', price: 1000, mins: 90 },
+    { code: 'PKG-D', name: 'Pkg D: Hilot w/ Ventosa + Body Scrub + 15m Foot', cat: 'Packages', price: 1100, mins: 90 },
+    { code: 'PKG-E', name: 'Pkg E: Trangk hilot + Body Scrub + 15m Foot', cat: 'Packages', price: 1150, mins: 90 },
+    { code: 'PKG-F', name: 'Pkg F: Aromatherapy + Body Scrub + 15m Foot', cat: 'Packages', price: 1200, mins: 90 },
+    { code: 'EXP-30', name: 'Express Back & Head / Foot (30m)', cat: 'Express', price: 300, mins: 30 },
+    { code: 'MANI', name: 'Manicure (45m)', cat: 'Express', price: 280, mins: 45 },
+    { code: 'PEDI', name: 'Pedicure (45m)', cat: 'Express', price: 280, mins: 45 }
+  ];
+  const getGroupStyle = (mins, cat) => {
+    const c = String(cat || '').toLowerCase();
+    if (c.includes('pkg') || c.includes('package') || c.includes('sulit')) return 'background:#3a2808;color:#ffd885;';
+    if (Number(mins) >= 90 || c.includes('90')) return 'background:#132b44;color:#9cd2ff;';
+    if (Number(mins) === 60 || c.includes('60')) return 'background:#143822;color:#8cf2ad;';
+    return 'background:#2b2336;color:#e3c9ff;';
+  };
+  const buildGroupedMenuOptions = (menuArr) => {
+    const g60 = [], g90 = [], gPkg = [], gOther = [];
+    menuArr.forEach((m, idx) => {
+      const c = String(m.cat || '').toLowerCase();
+      const item = { m, idx };
+      if (c.includes('pkg') || c.includes('package') || c.includes('sulit') || String(m.code || '').startsWith('PKG-')) gPkg.push(item);
+      else if (Number(m.mins) >= 90 || c.includes('90')) g90.push(item);
+      else if (Number(m.mins) === 60 || c.includes('60')) g60.push(item);
+      else gOther.push(item);
+    });
+    const renderGrp = (label, arr, bg, fg) => {
+      if (!arr.length) return '';
+      const opts = arr.map(({ m, idx }) => `<option value="${idx}" style="background:${bg};color:${fg};font-weight:700;">${m.code} — ${m.name} (₱${m.price})</option>`).join('');
+      return `<optgroup label="● ${label}" style="background:#0e160f;color:${fg};">${opts}</optgroup>`;
+    };
+    return (
+      renderGrp('60 MINUTES (Green)', g60, '#143822', '#8cf2ad') +
+      renderGrp('90 MINUTES (Blue)', g90, '#132b44', '#9cd2ff') +
+      renderGrp('PACKAGES (Gold)', gPkg, '#3a2808', '#ffd885') +
+      renderGrp('EXPRESS / OTHERS (Purple)', gOther, '#2b2336', '#e3c9ff')
+    );
+  };
+  const stripRqst = (label) => String(label || '').replace(/\s*\(RQST\)/ig, '').trim();
+  const compactMassageLabel = (label) => {
+    const s = String(label || '').trim();
+    if (!s) return s;
+    const menuList = (typeof state !== 'undefined' && Array.isArray(state.menu)) ? state.menu : DEFAULT_MENU;
+    const parts = s.split('+').map(p => p.trim()).filter(Boolean);
+    const shortPart = (p, isBase) => {
+      const m = p.replace(/\s*\(RQST\)/i, '').trim();
+      const addonsList = (typeof state !== 'undefined' && Array.isArray(state.addons)) ? state.addons : DEFAULT_ADDONS;
+      const upperM = m.toUpperCase();
+      const matchedAddon = addonsList.find(a =>
+        String(a.code || '').toUpperCase() === upperM ||
+        String(a.tag || '').toUpperCase() === upperM
+      );
+      if (matchedAddon) {
+        const customTag = String(matchedAddon.tag || matchedAddon.code || '').toUpperCase().replace(/^ADD-/, '');
+        return customTag;
+      }
+      if (!isBase) return m;
+      const match = m.match(/^([A-Z0-9]+)-(60|90|30|45)$/i);
+      if (match) {
+        const prefix = match[1].toUpperCase();
+        const dur = match[2];
+        const hasDuplicateDur = menuList.some(item => {
+          const code = String(item.code || '').toUpperCase();
+          return code.startsWith(prefix + '-') && code !== m.toUpperCase();
+        });
+        return hasDuplicateDur ? `${prefix}-${dur}` : prefix;
+      }
+      return m;
+    };
+    const rqst = '';
+    if (parts.length >= 2) {
+      return `${shortPart(parts[0], true)}+${shortPart(parts[1], false)}${rqst}`;
+    }
+    return `${shortPart(parts[0] || s, true)}${rqst}`;
+  };
+  const getMenu = () => (Array.isArray(state.menu) && state.menu.length ? state.menu : DEFAULT_MENU).filter(m => !String(m.code || '').startsWith('ADD-'));
+  const getAddons = () => (Array.isArray(state.addons) && state.addons.length >= 4 ? state.addons : DEFAULT_ADDONS);
+
+  const defaultState = () => ({
+    tab: 'front',
+    serviceMode: 'In-Spa',
+    selectedTherapist: 't1',
+    checkedIds: [],
+    selectedRoom: 'Solo 1',
+    selectedRooms: ['Solo 1'],
+    selectedMenu: 0,
+    perTherapistMenu: {},
+    prepMins: 3,
+    mins: 60,
+    whenMode: 'NOW',
+    scheduledTime: '',
+    showTotals: true,
+    voiceOn: true,
+    therapists: [
+      { id: 't1', name: 'Jhim', gender: 'M', done: 0, sales: 0, massages: [], rqst: false, mode: 'In-Spa', phase: 'IDLE', serviceLabel: '', prepEnd: 0, massageEnd: 0, pendingMins: 60 },
+      { id: 't2', name: 'Lorna', gender: 'F', done: 0, sales: 0, massages: [], rqst: false, mode: 'In-Spa', phase: 'IDLE', serviceLabel: '', prepEnd: 0, massageEnd: 0, pendingMins: 60 },
+      { id: 't3', name: 'Cara', gender: 'F', done: 0, sales: 0, massages: [], rqst: false, mode: 'In-Spa', phase: 'IDLE', serviceLabel: '', prepEnd: 0, massageEnd: 0, pendingMins: 60 },
+      { id: 't4', name: 'Judy', gender: 'F', done: 0, sales: 0, massages: [], rqst: false, mode: 'In-Spa', phase: 'IDLE', serviceLabel: '', prepEnd: 0, massageEnd: 0, pendingMins: 60 },
+      { id: 't5', name: 'Aileen', gender: 'F', done: 0, sales: 0, massages: [], rqst: false, mode: 'In-Spa', phase: 'IDLE', serviceLabel: '', prepEnd: 0, massageEnd: 0, pendingMins: 60 },
+      { id: 't6', name: 'Jason', gender: 'M', done: 0, sales: 0, massages: [], rqst: false, mode: 'In-Spa', phase: 'IDLE', serviceLabel: '', prepEnd: 0, massageEnd: 0, pendingMins: 60 },
+      { id: 't7', name: 'Lucy', gender: 'F', done: 0, sales: 0, massages: [], rqst: false, mode: 'In-Spa', phase: 'IDLE', serviceLabel: '', prepEnd: 0, massageEnd: 0, pendingMins: 60 },
+      { id: 't8', name: 'Zel', gender: 'F', done: 0, sales: 0, massages: [], rqst: false, mode: 'In-Spa', phase: 'IDLE', serviceLabel: '', prepEnd: 0, massageEnd: 0, pendingMins: 60 },
+      { id: 't9', name: 'Alma', gender: 'F', done: 0, sales: 0, massages: [], rqst: false, mode: 'In-Spa', phase: 'IDLE', serviceLabel: '', prepEnd: 0, massageEnd: 0, pendingMins: 60 },
+      { id: 't10', name: 'Kaye', gender: 'F', done: 0, sales: 0, massages: [], rqst: false, mode: 'In-Spa', phase: 'IDLE', serviceLabel: '', prepEnd: 0, massageEnd: 0, pendingMins: 60 }
+    ],
+    sessions: {},
+    reminders: [],
+    perTherapistAddon: {},
+    addons: DEFAULT_ADDONS.map(x => ({ ...x })),
+    menu: DEFAULT_MENU.map(x => ({ ...x })),
+    generalReminders: [
+      { id: 'gen_voice', target: 'All Staff', text: 'Everyone Please Minimize Your Voice. Thank you' }
+    ]
+  });
+
+  let state = (() => {
+    const base = defaultState();
+    try {
+      const r = JSON.parse(localStorage.getItem(KEY));
+      if (!r || typeof r !== 'object') return base;
+      const therapists = (Array.isArray(r.therapists) && r.therapists.length) ? r.therapists : base.therapists;
+      const menu = (Array.isArray(r.menu) && r.menu.length) ? r.menu.filter(m => !String(m.code || '').startsWith('ADD-')) : base.menu;
+      const addons = (Array.isArray(r.addons) && r.addons.length) ? r.addons : base.addons;
+      return { ...base, ...r, therapists, menu, addons };
+    } catch { return base; }
+  })();
+
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+
+  let tTimer = null;
+  const toast = (msg) => {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(tTimer);
+    tTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  };
+
+  let spotTimer = null;
+  const fmtNowDateTime = () => {
+    const d = new Date();
+    return d.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+      + ' · '
+      + d.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  };
+  const openSpotlight = (tag, title, bodyHtml, voiceText, durationMs = 7500, sticky = false) => {
+    const ov = document.getElementById('spotlight');
+    const board = document.getElementById('tv-board');
+    document.getElementById('spot-tag').textContent = tag + ' · ' + fmtNowDateTime();
+    document.getElementById('spot-title').textContent = title;
+    document.getElementById('spot-lines').innerHTML = bodyHtml;
+    document.getElementById('spot-status').textContent = sticky
+      ? 'NO EXPIRATION — Nakadepende sa Show/Hide o Close.'
+      : (state.voiceOn ? 'Voice reading...' : 'Spotlight active');
+    ov.classList.add('show');
+    board.classList.add('zoomed');
+
+    clearTimeout(spotTimer);
+    const finishZoomOut = () => {
+      board.classList.remove('zoomed');
+      ov.classList.remove('show');
+    };
+
+    if (state.voiceOn && 'speechSynthesis' in window) {
+      try {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(voiceText);
+        speechSynthesis.speak(u);
+      } catch {}
+    }
+    if (!sticky) {
+      spotTimer = setTimeout(finishZoomOut, durationMs);
+    }
+  };
+
+  const flashDispatchSpotlight = (tag, title, lines, voiceText, durationMs = 7500) => {
+    const bodyHtml = lines.map(l => `<div class="spot-line">${l}</div>`).join('');
+    openSpotlight(tag, title, bodyHtml, voiceText, durationMs);
+  };
+
+  const flashTotalsOverlay = () => {
+    if (!state.showTotals) {
+      toast('Naka-Hide ang Totals on TV.');
+      return;
+    }
+    const rowsHtml = ordered().map(t => {
+      const comm = Math.round(Number(t.sales || 0) * 0.3);
+      return `
+        <div class="tv-row" style="grid-template-columns:1.2fr 1.5fr 1fr 1fr;">
+          <div><strong>${t.name}</strong></div>
+          <div>${
+            t.massages.length
+              ? t.massages.map((m, idx) => {
+                  const isLatest = idx === t.massages.length - 1;
+                  const cls = (t.phase === 'PREP' && isLatest) ? 'msg-prep-blink' : 'msg-steady';
+                  const cleanM = t.phase === 'IDLE' ? stripRqst(m) : m;
+                  return `<span class="${cls}">${compactMassageLabel(cleanM)}</span>`;
+                }).join(', ')
+              : '—'
+          }</div>
+          <div>₱${Number(t.sales || 0).toLocaleString()}</div>
+          <div class="tv-time">₱${comm.toLocaleString()}</div>
+        </div>
+      `;
+    }).join('');
+    const grandSales = state.therapists.reduce((a, b) => a + Number(b.sales || 0), 0);
+    const grandComm = Math.round(grandSales * 0.3);
+    const bodyHtml = `
+      <div class="tv-head" style="margin-top:6px;grid-template-columns:1.2fr 1.5fr 1fr 1fr;">
+        <div>NAME.</div>
+        <div>MASSAGES</div>
+        <div>TOTAL SALES</div>
+        <div style="text-align:right;">30% COMMISSION</div>
+      </div>
+      <div class="tv-rows" style="margin-top:6px;gap:4px;">${rowsHtml}
+        <div class="tv-row" style="grid-template-columns:1.2fr 1.5fr 1fr 1fr;border-color:var(--gold);background:#253827;">
+          <div><strong>TOTAL</strong></div>
+          <div><strong>${state.therapists.reduce((a, b) => a + Number(b.done || 0), 0)} clients</strong></div>
+          <div><strong>₱${grandSales.toLocaleString()}</strong></div>
+          <div class="tv-time">₱${grandComm.toLocaleString()}</div>
+        </div>
+      </div>
+    `;
+    state.tab = 'tv';
+    render();
+    openSpotlight('SALES & 30% COMMISSION', 'TOTAL SALES & 30% COMMISSION', bodyHtml, 'Showing total sales and 30 percent commission.', 0, true);
+  };
+
+  const fmtCountdown = (end) => {
+    const s = Math.max(0, Math.floor((end - Date.now()) / 1000));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  };
+
+  const format12h = (hhmm) => {
+    const parts = String(hhmm || '').split(':');
+    if (parts.length < 2) return hhmm;
+    let h = Number(parts[0]);
+    const m = parts[1].padStart(2, '0');
+    if (Number.isNaN(h)) return hhmm;
+    const ap = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    return `${h}:${m} ${ap}`;
+  };
+
+  const getReservationLock = (t, modeOverride) => {
+    const reminders = Array.isArray(state.reminders) ? state.reminders : [];
+    const activeMode = modeOverride || state.serviceMode || 'In-Spa';
+    const bufferMins = activeMode === 'In-Spa' ? 30 : 40; // 30m base + 10m prep/gear buffer for Home/Hotel
+    const now = new Date();
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+
+    for (const r of reminders) {
+      if (!r || !r.time) continue;
+      const matchesTherapist = (r.therapistId && r.therapistId === t.id)
+        || (!r.therapistId && r.therapistName && String(r.therapistName).toLowerCase() === String(t.name).toLowerCase());
+      if (!matchesTherapist) continue;
+
+      const parts = String(r.time).split(':');
+      if (parts.length < 2) continue;
+      const rh = Number(parts[0]);
+      const rm = Number(parts[1]);
+      if (Number.isNaN(rh) || Number.isNaN(rm)) continue;
+      let targetMins = rh * 60 + rm;
+      if (targetMins < nowMins - 180) targetMins += 1440;
+      const diffMins = targetMins - nowMins;
+      if (diffMins <= bufferMins && diffMins >= -15) {
+        return {
+          locked: true,
+          reminder: r,
+          diffMins,
+          bufferMins,
+          label: `NOT AVAILABLE · Reserved ${format12h(r.time)} (${Math.max(0, diffMins)}m left)`
+        };
+      }
+    }
+    return { locked: false };
+  };
+
+  const getReservedBedLocks = () => {
+    const reminders = Array.isArray(state.reminders) ? state.reminders : [];
+    const now = new Date();
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+    const map = {};
+    for (const r of reminders) {
+      if (!r || r.mode !== 'In-Spa' || !r.bed || r.bed === 'NONE' || !r.time) continue;
+      const parts = String(r.time).split(':');
+      if (parts.length < 2) continue;
+      const rh = Number(parts[0]);
+      const rm = Number(parts[1]);
+      if (Number.isNaN(rh) || Number.isNaN(rm)) continue;
+      let targetMins = rh * 60 + rm;
+      if (targetMins < nowMins - 180) targetMins += 1440;
+      const diffMins = targetMins - nowMins;
+      if (diffMins <= 30 && diffMins >= -15) {
+        map[r.bed] = r;
+      }
+    }
+    return map;
+  };
+
+  const ordered = () => [...state.therapists];
+
+  const getNextLineUp = () => {
+    const now = Date.now();
+    // 1. Check if any handling therapist has <= 10 mins left
+    const soonDone = state.therapists
+      .filter(t => t.phase !== 'IDLE')
+      .map(t => {
+        const end = t.phase === 'PREP' ? t.massageEnd : t.massageEnd;
+        const remMs = Math.max(0, (end || 0) - now);
+        return { t, remMs };
+      })
+      .filter(x => x.remMs > 0 && x.remMs <= 10 * 60 * 1000)
+      .sort((a, b) => a.t.done - b.t.done || a.remMs - b.remMs);
+
+    const idleList = state.therapists.filter(t => t.phase === 'IDLE' && !getReservationLock(t).locked);
+    if (idleList.length > 0) {
+      // Lowest done count among vacant therapists, preserving added order on ties
+      const minDone = Math.min(...idleList.map(t => t.done));
+      const candidate = idleList.find(t => t.done === minDone);
+      // If a handling therapist with strictly fewer done has <= 10 mins left, prioritize them
+      if (soonDone.length > 0 && soonDone[0].t.done < candidate.done) {
+        return soonDone[0].t;
+      }
+      return candidate;
+    }
+    if (soonDone.length > 0) return soonDone[0].t;
+    return null;
+  };
+
+  const render = () => {
+    const activeEl = document.activeElement;
+    if (activeEl && activeEl.matches && activeEl.matches('#roster-list [data-t-menu]')) {
+      return;
+    }
+    save();
+    if (!state.showTotals) {
+      const ov = document.getElementById('spotlight');
+      const tag = (document.getElementById('spot-tag') || {}).textContent || '';
+      if (ov && ov.classList.contains('show') && tag.startsWith('SALES & 30% COMMISSION')) {
+        closeTvTotalsOverlay();
+      }
+    }
+    const isTv = state.tab === 'tv';
+    const isRem = state.tab === 'reminder';
+    const isSales = state.tab === 'sales';
+    const isFront = !isTv && !isRem && !isSales;
+    document.getElementById('view-front').classList.toggle('active', isFront);
+    document.getElementById('view-tv').classList.toggle('active', isTv);
+    document.getElementById('view-reminder').classList.toggle('active', isRem);
+    document.getElementById('view-sales').classList.toggle('active', isSales);
+    document.getElementById('tab-front').classList.toggle('active', isFront);
+    document.getElementById('tab-tv').classList.toggle('active', isTv);
+    document.getElementById('tab-reminder').classList.toggle('active', isRem);
+    document.getElementById('tab-sales').classList.toggle('active', isSales);
+
+    const isSpa = state.serviceMode === 'In-Spa';
+    document.getElementById('svc-spa').className = isSpa ? 'gold' : '';
+    document.getElementById('svc-home').className = state.serviceMode === 'Home Service' ? 'gold' : '';
+    document.getElementById('svc-hotel').className = state.serviceMode === 'Hotel Service' ? 'gold' : '';
+
+    document.getElementById('beds-box').style.display = isSpa ? 'block' : 'none';
+    document.getElementById('loc-fields-wrap').style.display = isSpa ? 'none' : 'block';
+    document.getElementById('roomno-fields-wrap').style.display = isSpa ? 'none' : 'block';
+    document.getElementById('when-fields-wrap').style.display = isSpa ? 'none' : 'block';
+
+    document.getElementById('fd-totals').textContent = state.showTotals ? 'Hide Totals on TV' : 'Show Totals on TV';
+    document.getElementById('fd-totals').classList.toggle('active', state.showTotals);
+    document.getElementById('fd-voice').textContent = state.voiceOn ? 'Voice: ON' : 'Voice: OFF';
+    document.getElementById('fd-voice').classList.toggle('active', state.voiceOn);
+
+    document.getElementById('sel-prep').value = String(state.prepMins);
+    
+    const isNow = state.whenMode !== 'TIME';
+    document.getElementById('btn-when-now').className = isNow ? 'gold' : '';
+    document.getElementById('inp-time').value = state.scheduledTime || '';
+
+    const selMenu = document.getElementById('sel-menu');
+    selMenu.innerHTML = buildGroupedMenuOptions(getMenu());
+    selMenu.value = String(state.selectedMenu);
+
+    const checkedTherapists = (state.checkedIds || [])
+      .map(id => state.therapists.find(x => x.id === id))
+      .filter(Boolean);
+    const isMultiChecked = checkedTherapists.length >= 2;
+    const freeRoomsForCheck = ROOMS.filter(r => !state.sessions[r]);
+    const noBedIds = new Set(
+      isSpa && checkedTherapists.length > freeRoomsForCheck.length
+        ? checkedTherapists.slice(freeRoomsForCheck.length).map(t => t.id)
+        : []
+    );
+    const gmWrap = document.getElementById('group-menus-wrap');
+    const gmList = document.getElementById('group-menus-list');
+    const mainMenuWrap = document.getElementById('main-menu-wrap');
+    if (mainMenuWrap) mainMenuWrap.style.display = isMultiChecked ? 'none' : 'block';
+    if (gmWrap) gmWrap.style.display = 'none';
+    if (gmList) gmList.innerHTML = '';
+
+    const list = ordered();
+    const nextReady = getNextLineUp();
+
+    const checkedSet = new Set(state.checkedIds || []);
+
+    const menuOpts = buildGroupedMenuOptions(getMenu());
+    document.getElementById('roster-list').innerHTML = list.map((t, i) => {
+      const busy = t.phase !== 'IDLE';
+      const sel = state.selectedTherapist === t.id;
+      const isChecked = checkedSet.has(t.id);
+      const chk = isChecked ? 'checked' : '';
+      const curMenuIdx = state.perTherapistMenu && state.perTherapistMenu[t.id] !== undefined
+        ? Number(state.perTherapistMenu[t.id])
+        : Number(state.selectedMenu || 0);
+      const curAddonCode = (state.perTherapistAddon && state.perTherapistAddon[t.id]) || '';
+      const addonOpts = '<option value="">+ Add-Ons (None)</option>' + getAddons().map(a => `<option value="${a.code}">${a.code} — ${a.name} (+₱${a.price})</option>`).join('');
+      const inlineMenuHtml = (isMultiChecked && isChecked)
+        ? `<div class="row" style="margin-top:6px;gap:6px;" onclick="event.stopPropagation()" ontouchstart="event.stopPropagation()"><select data-t-menu="${t.id}" data-cur-menu="${curMenuIdx}" style="flex:1;min-width:200px;max-width:340px;padding:6px 8px;min-height:36px;font-size:12px;position:relative;z-index:5;background:#1b2c1d;color:#f3efe6;border:1.5px solid var(--gold);">${menuOpts}</select><select data-t-addon="${t.id}" data-cur-addon="${curAddonCode}" style="padding:6px 8px;min-height:36px;font-size:12px;background:#2a1f0b;color:#ffd885;border:1.5px solid #ff9d2e;">${addonOpts}</select></div>`
+        : '';
+      const resLock = getReservationLock(t);
+      const isNoBed = noBedIds.has(t.id) || t.serviceLabel === 'No Bed';
+      const noBedBadge = isNoBed
+        ? ' <span class="badge" style="background:#ff9d2e;color:#0e160f;border-color:#ff9d2e;">NO BED</span>'
+        : '';
+      const resBadge = resLock.locked
+        ? ` <span class="badge" style="background:#e05252;color:#fff;border-color:#ff9d2e;">NOT AVAILABLE · RES ${format12h(resLock.reminder.time)}</span>`
+        : '';
+      const itemClass = resLock.locked
+        ? 'res-lock'
+        : (isNoBed ? 'no-bed' : (t.mode !== 'In-Spa' && busy ? 'remote' : (busy ? 'busy' : '')));
+      return `
+        <div class="roster-item ${itemClass}" style="${sel ? 'outline:2px solid var(--gold);' : ''}">
+          <div class="row" style="justify-content:space-between;">
+            <div class="row" style="gap:8px;flex:1;">
+              <input type="checkbox" data-chk-t="${t.id}" ${chk} ${resLock.locked ? 'disabled' : ''} style="width:16px;height:16px;min-height:16px;margin:0;accent-color:var(--gold);" />
+              <div data-pick-t="${t.id}" style="cursor:pointer;flex:1;">
+                <strong>#${i + 1} ${t.name}</strong>${noBedBadge}${resBadge}
+                <span class="muted">(${resLock.locked ? 'NOT AVAILABLE' : (isNoBed ? 'NO BED' : (busy ? 'HANDLING' : 'READY'))} · Done: ${t.done} · ₱${t.sales})</span>
+                <div class="muted">${t.massages.join(', ') || '—'} ${t.serviceLabel ? '· ' + t.serviceLabel : ''}${state.perTherapistAddon && state.perTherapistAddon[t.id] ? ' · <span style="color:#ffd885;font-weight:700;">Pending Add-On: ' + state.perTherapistAddon[t.id] + '</span>' : ''}</div>
+                ${inlineMenuHtml}
+              </div>
+            </div>
+            <div class="row">
+              ${resLock.locked ? `<button type="button" class="gold" data-arrived="${t.id}">CLIENT ARRIVED</button>` : ''}
+              ${t.phase === 'PREP' ? `<button type="button" class="gold" data-skip-prep="${t.id}">Skip Prep</button>` : ''}
+              ${(t.mode !== 'In-Spa' && (t.phase === 'PREP' || t.phase === 'HELD')) ? `<button type="button" class="gold" data-start-m="${t.id}">Start Massage</button>` : ''}
+              <button type="button" class="${t.rqst ? 'gold' : ''}" data-rqst="${t.id}">RQST</button>
+              <button type="button" data-edit-n="${t.id}">Edit Name</button>
+              <button type="button" data-addon-t="${t.id}" style="border-color:#ff9d2e;color:#ffd885;">+ Add-Ons</button>
+              <button type="button" data-edit-m="${t.id}">Edit Massage</button>
+              <button type="button" data-done="${t.id}">Done</button>
+              <button type="button" data-del="${t.id}">✕</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+    document.querySelectorAll('#roster-list [data-t-menu]').forEach(el => {
+      el.value = String(el.dataset.curMenu || 0);
+    });
+    document.querySelectorAll('#roster-list [data-t-addon]').forEach(el => {
+      el.value = String(el.dataset.curAddon || '');
+    });
+
+    const neededBeds = Math.max(1, (state.checkedIds || []).length);
+    const freeRooms = ROOMS.filter(r => !state.sessions[r]);
+    let pickedRooms = (state.selectedRooms || []).filter(r => !state.sessions[r]);
+    if (!pickedRooms.length && freeRooms.length) {
+      pickedRooms = freeRooms.slice(0, neededBeds);
+      state.selectedRooms = pickedRooms;
+    }
+    const hdrEl = document.getElementById('beds-header');
+    if (hdrEl) {
+      const shortage = isSpa && (state.checkedIds || []).length > freeRooms.length;
+      hdrEl.textContent = (state.checkedIds || []).length >= 2
+        ? `Beds / Rooms — Pumili ng ${neededBeds} bed (${pickedRooms.length}/${neededBeds} napili${shortage ? ' · KULANG BED: ' + ((state.checkedIds || []).length - freeRooms.length) : ''})`
+        : 'Beds / Rooms (Compact — Occupied locked)';
+    }
+    const resBeds = getReservedBedLocks();
+    document.getElementById('rooms-list').innerHTML = ROOMS.map(r => {
+      const s = state.sessions[r];
+      const resInfo = resBeds[r];
+      const occupied = Boolean(s) || Boolean(resInfo);
+      const sel = pickedRooms.includes(r) && !occupied;
+      const idx = sel ? pickedRooms.indexOf(r) + 1 : 0;
+      const statusText = s
+        ? 'LOCKED · ' + s.name
+        : (resInfo ? 'RESERVED · ' + (resInfo.therapistName || 'RQST') + ' ' + format12h(resInfo.time) : (sel ? 'Selected' : 'Free'));
+      return `
+        <button type="button" class="room ${occupied ? 'busy' : ''} ${sel ? 'sel' : ''}" data-room="${r}" ${occupied ? 'disabled' : ''}>
+          <strong>${r}${idx ? ' · #' + idx : ''}</strong>
+          <div class="muted">${statusText}</div>
+        </button>
+      `;
+    }).join('');
+
+    document.getElementById('tv-next').textContent = nextReady ? nextReady.name : 'None';
+    const dtStr = fmtNowDateTime();
+    const tvDt = document.getElementById('tv-datetime');
+    const salesDt = document.getElementById('sales-datetime');
+    if (tvDt) tvDt.textContent = dtStr;
+    if (salesDt) salesDt.textContent = dtStr;
+
+    const reminders = Array.isArray(state.reminders) ? state.reminders : [];
+    const remModeEl = document.getElementById('rem-mode');
+    const remModeVal = remModeEl ? remModeEl.value : 'In-Spa';
+    const isRemSpa = remModeVal === 'In-Spa';
+    const remBedWrap = document.getElementById('rem-bed-wrap');
+    const remLocWrap = document.getElementById('rem-loc-wrap');
+    const remRoomWrap = document.getElementById('rem-room-wrap');
+    if (remBedWrap) remBedWrap.style.display = isRemSpa ? 'block' : 'none';
+    if (remLocWrap) remLocWrap.style.display = isRemSpa ? 'none' : 'block';
+    if (remRoomWrap) remRoomWrap.style.display = isRemSpa ? 'none' : 'block';
+    const remBedSel = document.getElementById('rem-bed');
+    if (remBedSel) {
+      const prevB = remBedSel.value;
+      remBedSel.innerHTML = '<option value="NONE">None (No bed yet)</option>' + ROOMS.map(r => `<option value="${r}">${r}</option>`).join('');
+      if (prevB) remBedSel.value = prevB;
+    }
+
+    const remT = document.getElementById('rem-therapist');
+    if (remT) {
+      const prevT = remT.value;
+      remT.innerHTML = '<option value="">Any / Unassigned</option>' + state.therapists.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+      if (prevT) remT.value = prevT;
+    }
+    const remM = document.getElementById('rem-menu');
+    if (remM) {
+      const prevM = remM.value;
+      remM.innerHTML = '<option value="NONE">None (Wala pa)</option>' + getMenu().map((m, i) => `<option value="${i}">${m.code}</option>`).join('');
+      if (prevM) remM.value = prevM;
+    }
+
+    const fmtRem = (r) => {
+      const tLabel = r.therapistName ? r.therapistName + (r.rqst ? ' (RQST)' : '') : 'Any';
+      const mLabel = r.massageCode || 'None';
+      const timeLabel = r.time ? format12h(r.time) : 'TBA';
+      if (r.mode === 'In-Spa') return `In-Spa · Bed: ${r.bed && r.bed !== 'NONE' ? r.bed : 'None'} · ${tLabel} · ${mLabel} · ${timeLabel}`;
+      return `${r.mode} · ${r.hotel || 'TBA'} ${r.room || ''} · ${tLabel} · ${mLabel} · ${timeLabel}`.trim();
+    };
+
+    const strip = document.getElementById('tv-reminder-strip');
+    const stripItems = document.getElementById('tv-reminder-items');
+    if (strip && stripItems) {
+      strip.classList.toggle('show', reminders.length > 0);
+      stripItems.innerHTML = reminders.map(r => `<span class="tv-reminder-pill">${fmtRem(r)}</span>`).join('');
+    }
+
+    const compactList = document.getElementById('rem-compact-list');
+    if (compactList) {
+      compactList.innerHTML = reminders.length
+        ? reminders.map(r => `<div class="rem-card"><span style="font-size:12px;font-weight:700;">${fmtRem(r)}</span><button type="button" data-del-rem="${r.id}">✕</button></div>`).join('')
+        : '<div class="muted">No active reminders.</div>';
+    }
+    const genList = Array.isArray(state.generalReminders) && state.generalReminders.length
+      ? state.generalReminders
+      : [{ id: 'gen_voice', target: 'All Staff', text: 'Everyone Please Minimize Your Voice. Thank you' }];
+    const genSel = document.getElementById('gen-rem-therapist');
+    if (genSel) {
+      const prevG = genSel.value;
+      genSel.innerHTML = '<option value="All Staff">All Staff</option>' + state.therapists.map(t => `<option value="${t.name}">${t.name}</option>`).join('');
+      if (prevG) genSel.value = prevG;
+    }
+    const genListEl = document.getElementById('gen-rem-list');
+    if (genListEl) {
+      genListEl.innerHTML = genList.map(g => `
+        <div class="rem-card" style="background:#1a1207;border-color:#ff9d2e;">
+          <div><strong>${g.target}</strong>: ${g.text}</div>
+          <div class="row">
+            <button type="button" class="gold" data-flash-gen="${g.id}">Flash 5s</button>
+            ${g.id !== 'gen_voice' ? `<button type="button" data-del-gen="${g.id}">✕</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+    const fullList = document.getElementById('rem-full-list');
+    if (fullList) {
+      fullList.innerHTML = reminders.length
+        ? reminders.map(r => `<div class="rem-card"><div><strong>${fmtRem(r)}</strong></div><div class="row"><button type="button" class="gold" data-flash-rem="${r.id}">Flash TV</button><button type="button" data-del-rem="${r.id}">Remove</button></div></div>`).join('')
+        : '<div class="muted">Walang naka-save na reservation reminder.</div>';
+    }
+    document.getElementById('tv-summary-pills').style.display = 'none';
+    const salesStatusEl = document.getElementById('sales-tv-status');
+    const salesToggleBtn = document.getElementById('btn-sales-toggle-show');
+    const salesBoardEl = document.getElementById('sales-tv-board');
+    if (salesStatusEl) {
+      salesStatusEl.innerHTML = `STATUS: <strong style="color:${state.showTotals ? '#48b868' : '#e05252'};">${state.showTotals ? 'SHOW (BLINKING)' : 'HIDE'}</strong>`;
+    }
+    if (salesToggleBtn) {
+      salesToggleBtn.textContent = state.showTotals ? 'Hide on TV' : 'Show on TV';
+    }
+    if (salesBoardEl) {
+      salesBoardEl.classList.toggle('tv-sales-blink', Boolean(state.showTotals));
+    }
+    const salesRowsEl = document.getElementById('sales-tv-rows');
+    if (salesRowsEl) {
+      if (!state.showTotals) {
+        salesRowsEl.innerHTML = '<div class="tv-row" style="grid-template-columns:1fr;text-align:center;"><strong>HIDDEN — Pindutin ang Show on TV para i-flash ang Total Sales &amp; 30% Commission.</strong></div>';
+      } else {
+        const grandSales = state.therapists.reduce((a, b) => a + Number(b.sales || 0), 0);
+        const grandComm = Math.round(grandSales * 0.3);
+        const rowsHtml = list.map(t => {
+          const salesVal = Number(t.sales || 0);
+          const commVal = Math.round(salesVal * 0.3);
+          const clientCount = Number(t.done || 0);
+          const msgText = t.massages.length
+            ? `${clientCount} ${clientCount === 1 ? 'client' : 'clients'} · ${t.massages.map(compactMassageLabel).join(', ')}`
+            : '0 clients · —';
+          return `
+            <div class="tv-row tv-sales-blink">
+              <div><strong>${t.name}</strong> <span class="muted">(${t.done})</span></div>
+              <div>${msgText}</div>
+              <div><strong>₱${salesVal.toLocaleString()}</strong></div>
+              <div class="tv-time">₱${commVal.toLocaleString()}</div>
+            </div>
+          `;
+        }).join('');
+        salesRowsEl.innerHTML = rowsHtml + `
+          <div class="tv-row" style="border-color:var(--gold);background:#253827;">
+            <div><strong>TOTAL</strong></div>
+            <div><strong>${state.therapists.reduce((a, b) => a + Number(b.done || 0), 0)} clients</strong></div>
+            <div><strong>₱${grandSales.toLocaleString()}</strong></div>
+            <div class="tv-time">₱${grandComm.toLocaleString()}</div>
+          </div>
+        `;
+      }
+    }
+    const totalSales = state.therapists.reduce((a, b) => a + Number(b.sales || 0), 0);
+    document.getElementById('tv-sales').textContent = 'Sales: ₱' + totalSales.toLocaleString();
+    document.getElementById('tv-comm').textContent = '30%: ₱' + (totalSales * 0.3).toLocaleString(undefined, { maximumFractionDigits: 0 });
+
+    document.getElementById('tv-rows').innerHTML = list.map(t => {
+      const isLineUp = nextReady && nextReady.id === t.id;
+      const isHandling = t.phase !== 'IDLE' && !isLineUp;
+      let rowClass = '';
+      if (isLineUp) rowClass = 'prep';
+      else if (t.phase !== 'IDLE') rowClass = 'busy';
+
+      const resLockTv = getReservationLock(t);
+      const isNoBedTv = noBedIds.has(t.id) || t.serviceLabel === 'No Bed';
+      if (resLockTv.locked && t.phase === 'IDLE') rowClass = 'held';
+      else if (isNoBedTv) rowClass = 'no-bed';
+      else if (t.mode !== 'In-Spa' && t.phase === 'HELD') rowClass = 'held';
+      else if (t.phase !== 'IDLE') rowClass = 'busy';
+      let serviceCol = t.phase === 'IDLE'
+        ? (resLockTv.locked ? `NOT AVAILABLE · RES ${format12h(resLockTv.reminder.time)}` : 'READY')
+        : (t.serviceLabel || 'READY');
+      let timeCol = t.phase === 'IDLE' ? (resLockTv.locked ? 'RESERVED' : 'DONE') : 'DONE';
+      if (t.phase === 'PREP') timeCol = 'PREP ' + fmtCountdown(t.prepEnd);
+      else if (t.phase === 'HELD') timeCol = 'HOLD · START';
+      else if (t.phase === 'BUSY') timeCol = fmtCountdown(t.massageEnd);
+
+      const lineUpBadge = isLineUp
+        ? ' <span class="badge" style="background:#ff9d2e;color:#0e160f;border-color:#ff9d2e;">NEXT LINE UP</span>'
+        : '';
+
+      return `
+        <div class="tv-row ${rowClass}">
+          <div><strong>${t.name}</strong> <span class="muted">(${t.done})</span>${lineUpBadge}${(t.rqst && t.phase !== 'IDLE') ? ' <span class="badge">RQST</span>' : ''}</div>
+          <div>${
+            t.massages.length
+              ? t.massages.map((m, idx) => {
+                  const isLatest = idx === t.massages.length - 1;
+                  const cls = (t.phase === 'PREP' && isLatest) ? 'msg-prep-blink' : 'msg-steady';
+                  const cleanM = t.phase === 'IDLE' ? stripRqst(m) : m;
+                  return `<span class="${cls}">${compactMassageLabel(cleanM)}</span>`;
+                }).join(', ')
+              : '—'
+          }</div>
+          <div>${serviceCol}</div>
+          <div class="tv-time">${timeCol}</div>
+        </div>
+      `;
+    }).join('');
+  };
+
+  const assignTherapist = (t, switchTv = true) => {
+    const lock = getReservationLock(t);
+    if (lock.locked) {
+      toast(`${t.name} is NOT AVAILABLE — reserved at ${format12h(lock.reminder.time)} (${lock.bufferMins}m rule).`);
+      return;
+    }
+    const MENU = getMenu(); const pkg = MENU[state.selectedMenu] || MENU[0];
+    const mins = pkg.mins;
+    const prepMins = Math.min(10, Math.max(1, Number(state.prepMins || 3)));
+    const now = Date.now();
+    const prepEnd = now + prepMins * 60000;
+    const massageEnd = prepEnd + mins * 60000;
+
+    let serviceLabel = '';
+    let voiceMsg = '';
+    let lines = [];
+
+    if (state.serviceMode === 'In-Spa') {
+      const freeRoom = ROOMS.find(r => r === state.selectedRoom && !state.sessions[r]) || ROOMS.find(r => !state.sessions[r]);
+      if (!freeRoom) { toast('Lahat ng bed ay occupied.'); return; }
+      serviceLabel = freeRoom;
+      state.sessions[freeRoom] = { tid: t.id, name: t.name, prepEnd, massageEnd };
+      state.selectedRoom = ROOMS.find(r => !state.sessions[r]) || '';
+      const previewAddon = (state.perTherapistAddon && state.perTherapistAddon[t.id]) || '';
+    const previewLabel = compactMassageLabel(previewAddon ? `${pkg.code} + ${previewAddon}` : pkg.code);
+    lines = [`${t.name} — ${previewLabel}`];
+      voiceMsg = `${t.name}, ${pkg.code}.`;
+    } else {
+      const hotel = document.getElementById('inp-hotel').value.trim() || state.serviceMode;
+      const roomNo = document.getElementById('inp-room-no').value.trim() || 'Room TBA';
+      const typedTime = (document.getElementById('inp-time').value || '').trim();
+      const timeLabel = (state.whenMode === 'TIME' && typedTime) ? format12h(typedTime) : 'NOW';
+      serviceLabel = `${hotel} · ${roomNo} · ${timeLabel}`;
+      lines = [`${t.name} — ${pkg.code}`, `${state.serviceMode}: ${hotel} · ${roomNo} · ${timeLabel}`];
+      voiceMsg = `${t.name}, ${pkg.code}. ${state.serviceMode}, ${hotel}, ${roomNo}, ${timeLabel}.`;
+    }
+
+    const addonCode = (state.perTherapistAddon && state.perTherapistAddon[t.id]) || '';
+    const addonObj = addonCode ? getAddons().find(a => a.code === addonCode) : null;
+    t.done += 1;
+    t.sales += pkg.price + (addonObj ? Number(addonObj.price || 0) : 0);
+    const baseLabel = t.rqst ? `${pkg.code} (RQST)` : pkg.code;
+    t.massages.push(addonObj ? `${baseLabel} + ${addonObj.code}` : baseLabel);
+    if (state.perTherapistAddon) delete state.perTherapistAddon[t.id];
+    t.mode = state.serviceMode;
+    t.phase = 'PREP';
+    t.serviceLabel = serviceLabel;
+    t.prepEnd = prepEnd;
+    t.pendingMins = mins;
+    t.massageEnd = massageEnd;
+
+    if (switchTv) state.tab = 'tv';
+    render();
+    flashDispatchSpotlight(state.serviceMode.toUpperCase(), t.name, lines, voiceMsg, 7500);
+  };
+
+  document.getElementById('tab-front').onclick = () => { state.tab = 'front'; render(); };
+  document.getElementById('tab-tv').onclick = () => { state.tab = 'tv'; render(); };
+  document.getElementById('tab-reminder').onclick = () => { state.tab = 'reminder'; render(); };
+  document.getElementById('tab-sales').onclick = () => { state.tab = 'sales'; render(); };
+  const syncTotalsOverlayVisibility = () => {
+    const ov = document.getElementById('spotlight');
+    if (!ov || !ov.classList.contains('show')) return;
+    const tag = (document.getElementById('spot-tag') || {}).textContent || '';
+    if (tag.startsWith('SALES & 30% COMMISSION')) {
+      if (!state.showTotals) {
+        closeTvTotalsOverlay();
+      } else {
+        flashTotalsOverlay();
+      }
+    }
+  };
+  document.getElementById('btn-sales-toggle-show').onclick = () => {
+    state.showTotals = !state.showTotals;
+    syncTotalsOverlayVisibility();
+    render();
+    toast(state.showTotals ? 'Total Sales & 30%: SHOW' : 'Total Sales & 30%: HIDE');
+  };
+  document.getElementById('btn-sales-flash-tv').onclick = () => { flashTotalsOverlay(); };
+  document.getElementById('svc-spa').onclick = () => { state.serviceMode = 'In-Spa'; render(); };
+  document.getElementById('svc-home').onclick = () => { state.serviceMode = 'Home Service'; render(); };
+  document.getElementById('svc-hotel').onclick = () => { state.serviceMode = 'Hotel Service'; render(); };
+  const closeTvTotalsOverlay = () => {
+    clearTimeout(spotTimer);
+    try { speechSynthesis.cancel(); } catch {}
+    document.getElementById('tv-board').classList.remove('zoomed');
+    document.getElementById('spotlight').classList.remove('show');
+  };
+  document.getElementById('fd-show-tv-totals').onclick = () => {
+    state.showTotals = true;
+    flashTotalsOverlay();
+  };
+  document.getElementById('fd-close-tv-totals').onclick = () => {
+    closeTvTotalsOverlay();
+    toast('Closed Total Sales & 30% on TV.');
+  };
+  document.getElementById('fd-totals').onclick = () => {
+    state.showTotals = !state.showTotals;
+    if (!state.showTotals) {
+      closeTvTotalsOverlay();
+      toast('Hidden Total Sales & 30% on TV.');
+    } else {
+      toast('Enabled Total Sales & 30% on TV.');
+    }
+    render();
+  };
+  document.getElementById('btn-flash-totals').onclick = () => { flashTotalsOverlay(); };
+  document.getElementById('fd-voice').onclick = () => { state.voiceOn = !state.voiceOn; render(); };
+  document.getElementById('sel-menu').onchange = (e) => { state.selectedMenu = Number(e.target.value || 0); save(); };
+  document.getElementById('group-menus-list').onchange = (e) => {
+    const sel = e.target.closest('[data-t-menu]');
+    if (!sel) return;
+    if (!state.perTherapistMenu) state.perTherapistMenu = {};
+    state.perTherapistMenu[sel.dataset.tMenu] = Number(sel.value || 0);
+    save();
+  };
+  document.getElementById('sel-prep').onchange = (e) => { state.prepMins = Number(e.target.value || 3); save(); };
+
+  document.getElementById('btn-when-now').onclick = () => {
+    state.whenMode = 'NOW';
+    state.scheduledTime = '';
+    document.getElementById('inp-time').value = '';
+    render();
+  };
+  document.getElementById('inp-time').onchange = (e) => {
+    state.scheduledTime = e.target.value;
+    state.whenMode = e.target.value ? 'TIME' : 'NOW';
+    save();
+    render();
+  };
+  document.getElementById('btn-reset').onclick = () => { state = defaultState(); render(); toast('Reset v42'); };
+
+  document.getElementById('btn-add-t').onclick = () => {
+    const name = document.getElementById('inp-t-name').value.trim();
+    const gender = document.getElementById('inp-t-gender').value;
+    if (!name) return;
+    state.therapists.push({ id: 't_' + Date.now(), name, gender, done: 0, sales: 0, massages: [], rqst: false, mode: 'In-Spa', phase: 'IDLE', serviceLabel: '', prepEnd: 0, massageEnd: 0 });
+    document.getElementById('inp-t-name').value = '';
+    render();
+  };
+
+
+
+  const handleRosterMenuChange = (e) => {
+    const addonSel = e.target && e.target.closest ? e.target.closest('[data-t-addon]') : null;
+    if (addonSel) {
+      if (!state.perTherapistAddon) state.perTherapistAddon = {};
+      state.perTherapistAddon[addonSel.dataset.tAddon] = String(addonSel.value || '');
+      addonSel.dataset.curAddon = String(addonSel.value || '');
+      save();
+      return true;
+    }
+    const menuSel = e.target && e.target.closest ? e.target.closest('[data-t-menu]') : null;
+    if (!menuSel) return false;
+    if (!state.perTherapistMenu) state.perTherapistMenu = {};
+    state.perTherapistMenu[menuSel.dataset.tMenu] = Number(menuSel.value || 0);
+    menuSel.dataset.curMenu = String(menuSel.value || 0);
+    save();
+    return true;
+  };
+  document.getElementById('roster-list').addEventListener('input', (e) => { handleRosterMenuChange(e); });
+  document.getElementById('roster-list').onchange = (e) => {
+    if (handleRosterMenuChange(e)) return;
+    const box = e.target.closest('[data-chk-t]');
+    if (!box) return;
+    const id = box.dataset.chkT;
+    const set = new Set(state.checkedIds || []);
+    if (box.checked) set.add(id);
+    else set.delete(id);
+    state.checkedIds = [...set];
+    const needed = Math.max(1, state.checkedIds.length);
+    const free = ROOMS.filter(r => !state.sessions[r]);
+    let cur = (state.selectedRooms || []).filter(r => !state.sessions[r]);
+    if (cur.length > needed) cur = cur.slice(0, needed);
+    for (const r of free) {
+      if (cur.length >= needed) break;
+      if (!cur.includes(r)) cur.push(r);
+    }
+    state.selectedRooms = cur;
+    state.selectedRoom = cur[0] || '';
+    render();
+  };
+  document.getElementById('roster-list').onclick = (e) => {
+    const pick = e.target.closest('[data-pick-t]');
+    if (pick) { state.selectedTherapist = pick.dataset.pickT; render(); return; }
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const t = state.therapists.find(x => x.id === (btn.dataset.arrived || btn.dataset.skipPrep || btn.dataset.startM || btn.dataset.rqst || btn.dataset.addonT || btn.dataset.editN || btn.dataset.editM || btn.dataset.done || btn.dataset.del));
+    if (!t) return;
+    if (btn.dataset.arrived) {
+      const remList = Array.isArray(state.reminders) ? state.reminders : [];
+      const matchRem = remList.find(r => (r.therapistId && r.therapistId === t.id) || (r.therapistName && r.therapistName.toLowerCase() === t.name.toLowerCase()));
+      if (matchRem) {
+        if (matchRem.massageCode && matchRem.massageCode !== 'None') {
+          const mIdx = getMenu().findIndex(m => m.code === matchRem.massageCode);
+          if (mIdx >= 0) state.selectedMenu = mIdx;
+        }
+        if (matchRem.bed && matchRem.bed !== 'NONE' && ROOMS.includes(matchRem.bed) && !state.sessions[matchRem.bed]) {
+          state.selectedRoom = matchRem.bed;
+          state.selectedRooms = [matchRem.bed];
+        }
+        state.reminders = remList.filter(r => r.id !== matchRem.id);
+      }
+      state.selectedTherapist = t.id;
+      render();
+      toast(`${t.name}: CLIENT ARRIVED — pwede nang i-assign ng massage.`);
+      return;
+    }
+    if (btn.dataset.skipPrep) {
+      const now = Date.now();
+      t.prepEnd = now;
+      if (t.mode === 'In-Spa') {
+        const durMins = Number(t.pendingMins || (t.massages && String(t.massages[t.massages.length - 1] || '').includes('90') ? 90 : 60));
+        t.phase = 'BUSY';
+        t.massageEnd = now + durMins * 60000;
+        render();
+        toast(`${t.name}: Prep skipped — massage timer started.`);
+      } else {
+        t.phase = 'HELD';
+        render();
+        toast(`${t.name}: Prep skipped — ready for Start Massage.`);
+      }
+      return;
+    }
+    if (btn.dataset.startM) {
+      const durMins = Number(t.pendingMins || (t.massages && String(t.massages[t.massages.length - 1] || '').includes('90') ? 90 : 60));
+      t.phase = 'BUSY';
+      t.massageEnd = Date.now() + durMins * 60000;
+      state.tab = 'tv';
+      render();
+      flashDispatchSpotlight(
+        t.mode.toUpperCase() + ' STARTED',
+        t.name,
+        [`${t.name} nag-start na ng massage!`, `${t.massages[t.massages.length - 1] || ''} · ${durMins} mins`],
+        `${t.name} has started the massage.`,
+        7500
+      );
+      return;
+    }
+    if (btn.dataset.rqst) { t.rqst = !t.rqst; render(); }
+    else if (btn.dataset.addonT) {
+      const addons = getAddons();
+      const summary = addons.map((a, i) => `${i + 1}. ${a.code} (${a.name} +₱${a.price})`).join('\n');
+      const pick = prompt('Piliin ang Add-on (number or code, or 0 to clear):\n' + summary, '1');
+      if (pick !== null) {
+        const clean = pick.trim().toUpperCase();
+        let chosen = null;
+        if (clean === '0' || clean === 'NONE' || clean === '') chosen = null;
+        else if (/^\d+$/.test(clean)) chosen = addons[Number(clean) - 1] || null;
+        else chosen = addons.find(a => a.code === clean) || null;
+        if (!state.perTherapistAddon) state.perTherapistAddon = {};
+        if (chosen) {
+          state.perTherapistAddon[t.id] = chosen.code;
+          toast(`Selected ${chosen.code} (+₱${chosen.price}) for ${t.name} — apply on Dispatch`);
+        } else {
+          delete state.perTherapistAddon[t.id];
+          toast(`Cleared add-on for ${t.name}`);
+        }
+        render();
+      }
+    } else if (btn.dataset.editN) {
+      const nextName = prompt('Edit therapist name:', t.name);
+      if (nextName && nextName.trim()) {
+        t.name = nextName.trim();
+        render();
+        toast('Updated therapist name');
+      }
+    } else if (btn.dataset.editM) {
+      const codes = getMenu().map(m => m.code).join(', ');
+      const nextCode = prompt('Edit TV massage code (' + codes + '):', t.massages[t.massages.length - 1] || 'KSM-60');
+      if (nextCode && nextCode.trim()) {
+        const clean = nextCode.trim().toUpperCase();
+        if (t.massages.length) t.massages[t.massages.length - 1] = clean;
+        else t.massages.push(clean);
+        render();
+        toast('Updated TV massage');
+      }
+    } else if (btn.dataset.done) {
+      t.phase = 'IDLE'; t.prepEnd = 0; t.massageEnd = 0; t.serviceLabel = ''; t.rqst = false;
+      t.massages = (t.massages || []).map(stripRqst);
+      Object.keys(state.sessions).forEach(k => { if (state.sessions[k].tid === t.id) delete state.sessions[k]; });
+      render();
+    } else if (btn.dataset.del) {
+      state.therapists = state.therapists.filter(x => x.id !== t.id);
+      render();
+    }
+  };
+
+  document.getElementById('rooms-list').onclick = (e) => {
+    const b = e.target.closest('[data-room]');
+    if (!b || b.disabled) return;
+    const room = b.dataset.room;
+    const neededBeds = Math.max(1, (state.checkedIds || []).length);
+    if (neededBeds <= 1) {
+      state.selectedRoom = room;
+      state.selectedRooms = [room];
+      render();
+      return;
+    }
+    const list = (state.selectedRooms || []).filter(r => !state.sessions[r]);
+    if (list.includes(room)) {
+      state.selectedRooms = list.filter(r => r !== room);
+    } else {
+      if (list.length >= neededBeds) list.shift();
+      list.push(room);
+      state.selectedRooms = list;
+    }
+    state.selectedRoom = state.selectedRooms[0] || '';
+    render();
+  };
+
+  document.getElementById('btn-dispatch').onclick = () => {
+    const checked = (state.checkedIds || [])
+      .map(id => state.therapists.find(x => x.id === id))
+      .filter(Boolean);
+
+    const lockedChecked = checked.filter(t => getReservationLock(t).locked);
+    if (lockedChecked.length) {
+      toast(`Blocked: ${lockedChecked.map(t => t.name).join(', ')} NOT AVAILABLE (reserved).`);
+      return;
+    }
+    if (checked.length >= 2) {
+      const MENU = getMenu(); const pkg = MENU[state.selectedMenu] || MENU[0];
+      const mins = pkg.mins;
+      const prepMins = Math.min(10, Math.max(1, Number(state.prepMins || 3)));
+      const now = Date.now();
+      const prepEnd = now + prepMins * 60000;
+      const massageEnd = prepEnd + mins * 60000;
+      const lines = [];
+      const voices = [];
+
+      const freeRoomsPool = [];
+      for (const r of (state.selectedRooms || [])) {
+        if (!state.sessions[r] && ROOMS.includes(r) && !freeRoomsPool.includes(r)) freeRoomsPool.push(r);
+      }
+      for (const r of ROOMS) {
+        if (!state.sessions[r] && !freeRoomsPool.includes(r)) freeRoomsPool.push(r);
+      }
+
+      checked.forEach((t, idx) => {
+        const tMenuIdx = state.perTherapistMenu && state.perTherapistMenu[t.id] !== undefined
+          ? Number(state.perTherapistMenu[t.id])
+          : Number(state.selectedMenu || 0);
+        const tPkg = getMenu()[tMenuIdx] || pkg;
+        const tMins = tPkg.mins;
+        const tMassageEnd = prepEnd + tMins * 60000;
+        let serviceLabel = '';
+        if (state.serviceMode === 'In-Spa') {
+          const bed = freeRoomsPool[idx];
+          if (bed) {
+            serviceLabel = bed;
+            state.sessions[bed] = { tid: t.id, name: t.name, prepEnd, massageEnd };
+          } else {
+            serviceLabel = 'No Bed';
+          }
+          lines.push(`${t.name} — ${tPkg.code}`);
+          voices.push(`${t.name}, ${tPkg.code}`);
+        } else {
+          const hotel = document.getElementById('inp-hotel').value.trim() || state.serviceMode;
+          const roomNo = document.getElementById('inp-room-no').value.trim() || 'Room TBA';
+          const typedTime = (document.getElementById('inp-time').value || '').trim();
+          const timeLabel = (state.whenMode === 'TIME' && typedTime) ? format12h(typedTime) : 'NOW';
+          serviceLabel = `${hotel} · ${roomNo} · ${timeLabel}`;
+          lines.push(`${t.name} — ${tPkg.code} (${state.serviceMode}: ${serviceLabel})`);
+          voices.push(`${t.name}, ${tPkg.code}, ${state.serviceMode}`);
+        }
+        const addonCode = (state.perTherapistAddon && state.perTherapistAddon[t.id]) || '';
+        const addonObj = addonCode ? getAddons().find(a => a.code === addonCode) : null;
+        t.done += 1;
+        t.sales += tPkg.price + (addonObj ? Number(addonObj.price || 0) : 0);
+        const baseLabel = t.rqst ? `${tPkg.code} (RQST)` : tPkg.code;
+        const fullLabel = addonObj ? `${baseLabel} + ${addonObj.code}` : baseLabel;
+        t.massages.push(fullLabel);
+        if (state.perTherapistAddon) delete state.perTherapistAddon[t.id];
+        const compactLabel = compactMassageLabel(fullLabel);
+        const lineIdx = lines.findIndex(l => l.startsWith(`${t.name} — `));
+        if (lineIdx >= 0) {
+          lines[lineIdx] = lines[lineIdx].replace(`${t.name} — ${tPkg.code}`, `${t.name} — ${compactLabel}`);
+        }
+        t.mode = state.serviceMode;
+        t.phase = 'PREP';
+        t.serviceLabel = serviceLabel;
+        t.prepEnd = prepEnd;
+        t.pendingMins = tMins;
+        t.massageEnd = tMassageEnd;
+      });
+
+      const noBedTherapists = checked.filter(t => t.serviceLabel === 'No Bed');
+      if (state.serviceMode === 'In-Spa') {
+        state.selectedRoom = ROOMS.find(r => !state.sessions[r]) || '';
+      }
+      state.checkedIds = noBedTherapists.map(t => t.id);
+      state.selectedRooms = [];
+      state.tab = 'tv';
+      render();
+      flashDispatchSpotlight('GROUP TV FLASH', `Group (${checked.length})`, lines, 'Group dispatch. ' + voices.join('. '), 9000);
+      return;
+    }
+
+    const target = checked[0] || state.therapists.find(x => x.id === state.selectedTherapist) || ordered().find(x => x.phase === 'IDLE');
+    if (!target) { toast('Walang therapist.'); return; }
+    state.checkedIds = [];
+    assignTherapist(target, true);
+  };
+
+  const flashRemindersNow = (items) => {
+    const list = (items && items.length) ? items : (state.reminders || []);
+    if (!list.length) { toast('Walang reminder.'); return; }
+    const lines = list.map(r => {
+      const tLabel = r.therapistName ? r.therapistName + (r.rqst ? ' (RQST)' : '') : 'Any';
+      const mLabel = r.massageCode || 'None';
+      const timeLabel = r.time ? format12h(r.time) : 'TBA';
+      return r.mode === 'In-Spa'
+        ? `In-Spa · ${tLabel} · ${mLabel} · ${timeLabel}`
+        : `${r.mode} · ${r.hotel || 'TBA'} ${r.room || ''} · ${tLabel} · ${mLabel} · ${timeLabel}`;
+    });
+    state.tab = 'tv';
+    render();
+    flashDispatchSpotlight('RESERVATION REMINDER', 'RESERVATION REMINDER', lines, 'Reservation reminder. ' + lines.join('. '), 5000);
+  };
+
+  const addReminder = () => {
+    const mode = document.getElementById('rem-mode').value || 'In-Spa';
+    const tid = document.getElementById('rem-therapist').value || '';
+    const tObj = state.therapists.find(x => x.id === tid);
+    const mVal = document.getElementById('rem-menu').value;
+    const massageCode = (mVal === 'NONE' || mVal === '') ? 'None' : (getMenu()[Number(mVal)] ? getMenu()[Number(mVal)].code : 'None');
+    const time = (document.getElementById('rem-time').value || '').trim();
+    const hotel = (document.getElementById('rem-hotel').value || '').trim();
+    const room = (document.getElementById('rem-room').value || '').trim();
+    const rqst = Boolean(document.getElementById('rem-rqst').checked);
+    const bed = mode === 'In-Spa' ? (document.getElementById('rem-bed').value || 'NONE') : 'NONE';
+    if (!Array.isArray(state.reminders)) state.reminders = [];
+    const item = {
+      id: 'rem_' + Date.now(),
+      mode,
+      bed,
+      therapistId: tid,
+      therapistName: tObj ? tObj.name : '',
+      rqst,
+      massageCode,
+      time,
+      hotel,
+      room
+    };
+    state.reminders.push(item);
+    flashRemindersNow([item]);
+  };
+
+  document.getElementById('rem-mode').onchange = () => render();
+  document.getElementById('btn-add-reminder').onclick = addReminder;
+  document.getElementById('btn-flash-reminders').onclick = () => flashRemindersNow();
+  document.getElementById('btn-rem-flash-tv').onclick = () => flashRemindersNow();
+
+  const onRemClick = (e) => {
+    const delBtn = e.target.closest('[data-del-rem]');
+    if (delBtn) {
+      state.reminders = (state.reminders || []).filter(r => r.id !== delBtn.dataset.delRem);
+      render();
+      return;
+    }
+    const flBtn = e.target.closest('[data-flash-rem]');
+    if (flBtn) {
+      const found = (state.reminders || []).find(r => r.id === flBtn.dataset.flashRem);
+      if (found) flashRemindersNow([found]);
+    }
+  };
+  document.getElementById('rem-compact-list').onclick = onRemClick;
+  document.getElementById('rem-full-list').onclick = onRemClick;
+
+  const flashGeneralReminder5s = (item) => {
+    const target = item && item.target ? item.target : 'All Staff';
+    const text = item && item.text ? item.text : 'Everyone Please Minimize Your Voice. Thank you';
+    const card = document.querySelector('.spotlight-card');
+    if (card) {
+      card.classList.remove('voice-zoom-5s');
+      void card.offsetWidth;
+      card.classList.add('voice-zoom-5s');
+    }
+    state.tab = 'tv';
+    render();
+    openSpotlight(
+      'STAFF REMINDER',
+      target,
+      `<div class="spot-line">${text}</div>`,
+      `${target}. ${text}`,
+      5000,
+      false
+    );
+    clearTimeout(window.__voiceCardClear);
+    window.__voiceCardClear = setTimeout(() => {
+      if (card) card.classList.remove('voice-zoom-5s');
+      closeTvTotalsOverlay();
+    }, 5050);
+  };
+  const flashVoiceNotice5s = () => {
+    const list = Array.isArray(state.generalReminders) && state.generalReminders.length
+      ? state.generalReminders
+      : [{ id: 'gen_voice', target: 'All Staff', text: 'Everyone Please Minimize Your Voice. Thank you' }];
+    flashGeneralReminder5s(list[0]);
+  };
+  document.getElementById('btn-flash-voice-reminder').onclick = flashVoiceNotice5s;
+  document.getElementById('btn-add-gen-reminder').onclick = () => {
+    const target = document.getElementById('gen-rem-therapist').value || 'All Staff';
+    const text = (document.getElementById('gen-rem-text').value || '').trim();
+    if (!text) { toast('Maglagay muna ng reminder text.'); return; }
+    if (!Array.isArray(state.generalReminders)) state.generalReminders = [];
+    const item = { id: 'gen_' + Date.now(), target, text };
+    state.generalReminders.push(item);
+    document.getElementById('gen-rem-text').value = '';
+    flashGeneralReminder5s(item);
+  };
+  document.getElementById('gen-rem-list').onclick = (e) => {
+    const fl = e.target.closest('[data-flash-gen]');
+    if (fl) {
+      const found = (state.generalReminders || []).find(g => g.id === fl.dataset.flashGen);
+      if (found) flashGeneralReminder5s(found);
+      return;
+    }
+    const del = e.target.closest('[data-del-gen]');
+    if (del) {
+      state.generalReminders = (state.generalReminders || []).filter(g => g.id !== del.dataset.delGen);
+      render();
+    }
+  };
+  document.getElementById('btn-spot-hide').onclick = () => {
+    const tag = (document.getElementById('spot-tag') || {}).textContent || '';
+    if (tag.startsWith('SALES & 30% COMMISSION')) {
+      state.showTotals = false;
+    }
+    closeTvTotalsOverlay();
+    render();
+    toast('Hidden TV overlay.');
+  };
+
+  const renderMenuEditor = () => {
+    const MENU = getMenu();
+    const el = document.getElementById('menu-editor-list');
+    if (!el) return;
+    el.innerHTML = MENU.map((m, idx) => `
+      <div class="menu-row" data-m-idx="${idx}">
+        <input data-m-field="code" value="${m.code}" />
+        <input data-m-field="name" value="${m.name}" />
+        <input data-m-field="cat" value="${m.cat || ''}" />
+        <input data-m-field="price" type="number" value="${m.price}" />
+        <input data-m-field="mins" type="number" value="${m.mins}" />
+        <button type="button" data-m-del="${idx}">✕</button>
+      </div>
+    `).join('');
+  };
+  const renderAddonEditor = () => {
+    const ADDONS = getAddons();
+    const el = document.getElementById('addon-editor-list');
+    if (!el) return;
+    el.innerHTML = ADDONS.map((a, idx) => {
+      const tagVal = a.tag || String(a.code || '').replace(/^ADD-/, '');
+      return `
+      <div class="menu-row" data-a-idx="${idx}" style="grid-template-columns:105px 85px 1.4fr 85px 70px auto;">
+        <input data-a-field="code" value="${a.code}" title="Code" />
+        <input data-a-field="tag" value="${tagVal}" title="Short Label sa TV (e.g. V, HS, TH)" />
+        <input data-a-field="name" value="${a.name}" title="Name" />
+        <input data-a-field="price" type="number" value="${a.price}" title="Price" />
+        <input data-a-field="mins" type="number" value="${a.mins}" title="Mins" />
+        <button type="button" data-a-del="${idx}">✕</button>
+      </div>
+    `;
+    }).join('');
+  };
+  document.getElementById('btn-open-menu-editor').onclick = () => {
+    renderMenuEditor();
+    renderAddonEditor();
+    document.getElementById('menu-editor-modal').classList.add('show');
+  };
+  document.getElementById('btn-close-menu-editor').onclick = () => {
+    document.getElementById('menu-editor-modal').classList.remove('show');
+    render();
+  };
+  document.getElementById('btn-restore-kamalig-menu').onclick = () => {
+    state.menu = DEFAULT_MENU.map(x => ({ ...x }));
+    state.selectedMenu = 0;
+    renderMenuEditor();
+    render();
+    toast('Restored Kamalig Wellness Spa menu.');
+  };
+  document.getElementById('btn-add-menu-item').onclick = () => {
+    const code = (document.getElementById('new-m-code').value || '').trim().toUpperCase();
+    const name = (document.getElementById('new-m-name').value || '').trim();
+    const cat = (document.getElementById('new-m-cat').value || 'Custom').trim();
+    const price = Number(document.getElementById('new-m-price').value || 0);
+    const mins = Number(document.getElementById('new-m-mins').value || 60);
+    if (!code || !name) { toast('Ilagay ang Code at Kind of Massage.'); return; }
+    state.menu = [...getMenu(), { code, name, cat, price, mins }];
+    document.getElementById('new-m-code').value = '';
+    document.getElementById('new-m-name').value = '';
+    document.getElementById('new-m-cat').value = '';
+    document.getElementById('new-m-price').value = '';
+    document.getElementById('new-m-mins').value = '';
+    renderMenuEditor();
+    render();
+    toast('Added to menu.');
+  };
+  document.getElementById('menu-editor-list').onchange = (e) => {
+    const row = e.target.closest('[data-m-idx]');
+    const field = e.target.dataset.mField;
+    if (!row || !field) return;
+    const idx = Number(row.dataset.mIdx);
+    const MENU = getMenu().map(x => ({ ...x }));
+    if (!MENU[idx]) return;
+    if (field === 'price' || field === 'mins') MENU[idx][field] = Number(e.target.value || 0);
+    else if (field === 'code') MENU[idx][field] = String(e.target.value || '').trim().toUpperCase();
+    else MENU[idx][field] = String(e.target.value || '').trim();
+    state.menu = MENU;
+    save();
+  };
+  document.getElementById('menu-editor-list').onclick = (e) => {
+    const del = e.target.closest('[data-m-del]');
+    if (!del) return;
+    const idx = Number(del.dataset.mDel);
+    const MENU = getMenu().filter((_, i) => i !== idx);
+    state.menu = MENU.length ? MENU : DEFAULT_MENU.map(x => ({ ...x }));
+    if (state.selectedMenu >= state.menu.length) state.selectedMenu = 0;
+    renderMenuEditor();
+    render();
+  };
+  document.getElementById('btn-add-addon-item').onclick = () => {
+    const code = (document.getElementById('new-a-code').value || '').trim().toUpperCase();
+    const tag = (document.getElementById('new-a-tag').value || code.replace(/^ADD-/, '')).trim().toUpperCase();
+    const name = (document.getElementById('new-a-name').value || '').trim();
+    const price = Number(document.getElementById('new-a-price').value || 0);
+    const mins = Number(document.getElementById('new-a-mins').value || 15);
+    if (!code || !name) { toast('Ilagay ang Code at Add-On Name.'); return; }
+    state.addons = [...getAddons(), { code, tag, name, price, mins }];
+    document.getElementById('new-a-code').value = '';
+    document.getElementById('new-a-tag').value = '';
+    document.getElementById('new-a-name').value = '';
+    document.getElementById('new-a-price').value = '';
+    document.getElementById('new-a-mins').value = '';
+    renderAddonEditor();
+    render();
+    toast('Added to Add-Ons.');
+  };
+  document.getElementById('addon-editor-list').onchange = (e) => {
+    const row = e.target.closest('[data-a-idx]');
+    const field = e.target.dataset.aField;
+    if (!row || !field) return;
+    const idx = Number(row.dataset.aIdx);
+    const ADDONS = getAddons().map(x => ({ ...x }));
+    if (!ADDONS[idx]) return;
+    if (field === 'price' || field === 'mins') ADDONS[idx][field] = Number(e.target.value || 0);
+    else if (field === 'code' || field === 'tag') ADDONS[idx][field] = String(e.target.value || '').trim().toUpperCase();
+    else ADDONS[idx][field] = String(e.target.value || '').trim();
+    state.addons = ADDONS;
+    save();
+    render();
+  };
+  document.getElementById('addon-editor-list').onclick = (e) => {
+    const del = e.target.closest('[data-a-del]');
+    if (!del) return;
+    const idx = Number(del.dataset.aDel);
+    const ADDONS = getAddons().filter((_, i) => i !== idx);
+    state.addons = ADDONS.length ? ADDONS : DEFAULT_ADDONS.map(x => ({ ...x }));
+    renderAddonEditor();
+    render();
+  };
+
+  setInterval(() => {
+    const now = Date.now();
+    let changed = false;
+    state.therapists.forEach(t => {
+      if (t.phase === 'PREP' && t.prepEnd <= now) {
+        if (t.mode !== 'In-Spa') { t.phase = 'HELD'; }
+        else { t.phase = 'BUSY'; }
+        changed = true;
+      }
+      else if (t.phase === 'BUSY' && t.massageEnd <= now) {
+        t.phase = 'IDLE'; t.prepEnd = 0; t.massageEnd = 0; t.serviceLabel = ''; t.rqst = false;
+        t.massages = (t.massages || []).map(stripRqst);
+        Object.keys(state.sessions).forEach(k => { if (state.sessions[k].tid === t.id) delete state.sessions[k]; });
+        changed = true;
+      }
+    });
+    if (changed || state.tab === 'tv') render();
+  }, 1000);
+
+  render();
+})();
+</script>
+</body>
+</html>
